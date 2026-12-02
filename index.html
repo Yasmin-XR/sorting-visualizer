@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ordenação Visual</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: laboratório de estudo — claro, didático, cada cor significa uma coisa só.
+IDEA: uma bancada de cartas numeradas (as barras) que o algoritmo compara e troca na sua frente.
+PICTURE: o palco de barras animado, grande, com a narração do passo logo abaixo.
+COLOUR and TYPE: branco e ultramarino (#1d2bd8) como a página de questões; âmbar = comparando, rosa = trocando/escrevendo, roxo = pivô/destaque, verde = posição final. Spectral + Inter.
+LAYOUT: uma coluna; topo fixo com os três modos; palco → controles → explicação.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0d0e18);--ink:light-dark(#14110f,#eceaf4);--mut:light-dark(#5d6070,#a3a6b8);
+--line:light-dark(#dcdde4,#2a2c3d);--soft:light-dark(#f3f4f8,#161828);--acc:light-dark(#1d2bd8,#8d97ff);--accInk:light-dark(#fff,#0d0e18);
+--bar:light-dark(#c3c8ee,#363c6e);--cmp:light-dark(#e09a00,#f5b83d);--swp:light-dark(#d6336c,#ff6b9a);--piv:light-dark(#7c3aed,#b18cff);--done:light-dark(#10915a,#3fd18f);
+--pre:light-dark(#9fd9bb,#24563f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:600;line-height:1.1;text-wrap:balance;margin:0}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.wrap{max-width:900px;margin:0 auto;padding:0 max(4vw,16px)}
+.hide{display:none!important}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+.top .wrap{display:flex;align-items:center;gap:10px;min-height:58px;flex-wrap:wrap;padding-block:8px}
+.brand{font-family:Spectral,Georgia,serif;font-size:20px;font-weight:600;flex:1;white-space:nowrap}
+.seg{display:flex;background:var(--soft);border-radius:12px;padding:3px;gap:2px}
+.seg button{min-height:40px;padding:0 12px;border:0;border-radius:9px;background:none;font-size:14px;font-weight:600;color:var(--mut)}
+.seg button[aria-selected=true]{background:var(--bg);color:var(--ink);box-shadow:0 1px 3px rgb(0 0 0/.15)}
+.scroll{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:14px 0 4px}
+.scroll::-webkit-scrollbar{display:none}
+.chip{flex:none;min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);font-size:14px;font-weight:600;color:var(--mut);white-space:nowrap}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.btn{min-height:44px;padding:0 16px;border-radius:12px;border:1px solid var(--line);background:var(--soft);font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--accInk)}
+.btn svg{width:18px;height:18px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+
+/* palco */
+.head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:14px 0 4px}
+.head h1{font-size:clamp(28px,5vw,40px)}
+.head .tag{font-size:13px;color:var(--mut)}
+.stage{border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:10px;background:var(--bg)}
+.bars{display:flex;align-items:flex-end;gap:4px;height:clamp(170px,32vh,250px);padding-bottom:22px;position:relative}
+.bar{flex:1;background:var(--bar);border-radius:6px 6px 2px 2px;position:relative;transition:height .18s,background .18s;min-height:6px}
+.bar span{position:absolute;bottom:-21px;left:0;right:0;text-align:center;font-size:12px;font-weight:600;color:var(--mut);font-variant-numeric:tabular-nums}
+.bar.out{opacity:.28}
+.bar.pre{background:var(--pre)}
+.bar.done{background:var(--done)}
+.bar.cmp{background:var(--cmp)}
+.bar.swp{background:var(--swp)}
+.bar.piv{background:var(--piv)}
+.bar.gap::after{content:"";position:absolute;left:50%;top:-10px;width:6px;height:6px;margin-left:-3px;border-radius:50%;background:var(--cmp)}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mut);margin-top:10px}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.aux{margin-top:12px}
+.aux:empty{display:none}
+.auxt{font-size:12px;font-weight:600;color:var(--mut);margin-bottom:6px}
+.cells{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}
+.cell{min-width:34px;height:34px;padding:0 6px;border-radius:8px;border:1.5px solid var(--line);display:grid;place-items:center;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
+.cell.used{opacity:.3}
+.cell.cur{border-color:var(--cmp);background:color-mix(in srgb,var(--cmp) 22%,transparent)}
+.cell small{font-size:10px;color:var(--mut);font-weight:500;margin-right:3px}
+.buckets{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:4px}
+.bk{border:1.5px solid var(--line);border-radius:8px;min-height:86px;display:flex;flex-direction:column-reverse;align-items:stretch;gap:2px;padding:3px}
+.bk.cur{border-color:var(--cmp)}
+.bk b{font-size:11px;color:var(--mut);text-align:center;font-weight:600;order:-1}
+.bk em{font-style:normal;font-size:11px;font-weight:600;background:var(--bar);border-radius:4px;text-align:center;padding:1px 0}
+svg.tree{width:100%;height:auto;display:block}
+.narr{margin-top:12px;padding:12px 14px;border-radius:12px;background:var(--soft);font-size:16px;min-height:72px}
+.narr b{font-weight:700}
+.stats{display:flex;gap:16px;flex-wrap:wrap;font-size:14px;color:var(--mut);margin-top:10px}
+.stats strong{color:var(--ink);font-variant-numeric:tabular-nums}
+.ctrl{margin-top:12px;display:grid;gap:10px}
+input[type=range]{width:100%;accent-color:var(--acc);height:28px}
+.lbl{font-size:13px;color:var(--mut);display:flex;gap:10px;align-items:center}
+.lbl input{flex:1}
+.data{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:12px}
+.data input[type=text]{flex:1 1 180px;min-height:44px;border:1.5px solid var(--line);border-radius:12px;padding:0 12px;background:var(--bg);font-size:16px}
+.err{font-size:13px;color:var(--swp);min-height:1em}
+
+/* explicação */
+.info{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px;margin:18px 0 10px}
+.card{border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h3{font-size:19px;margin-bottom:8px}
+.card p{margin:0 0 8px}
+.card ol,.card ul{margin:0;padding-left:20px}
+.card li{margin-bottom:5px}
+.meta{border:0;width:100%;border-collapse:collapse;font-size:14px}
+.meta td{padding:5px 0;border-bottom:1px solid var(--line)}
+.meta td:last-child{text-align:right;font-weight:600;white-space:nowrap}
+.metaphor{background:color-mix(in srgb,var(--acc) 8%,var(--bg));border-color:color-mix(in srgb,var(--acc) 35%,var(--line))}
+.exam{background:color-mix(in srgb,var(--cmp) 10%,var(--bg));border-color:color-mix(in srgb,var(--cmp) 40%,var(--line))}
+
+/* corrida */
+.racegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:12px;margin-top:14px}
+.lane{border:1px solid var(--line);border-radius:14px;padding:10px 12px}
+.lane header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+.lane h3{font-size:16px}
+.lane .ops{font-size:12px;color:var(--mut);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mini{display:flex;align-items:flex-end;gap:1px;height:90px}
+.mini i{flex:1;background:var(--bar);border-radius:2px 2px 0 0}
+.mini i.cmp{background:var(--cmp)}.mini i.swp{background:var(--swp)}.mini i.piv{background:var(--piv)}.mini i.done{background:var(--done)}
+.lane.fin{border-color:var(--done)}
+.place{font-size:12px;font-weight:700;color:var(--done)}
+.note{font-size:14px;color:var(--mut);margin:12px 0 0}
+.rank{margin-top:16px}
+
+/* comparar */
+table.cmpT{width:100%;border-collapse:collapse;font-size:14px;margin-top:14px}
+.cmpT th,.cmpT td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.cmpT th{font-size:12px;color:var(--mut);font-weight:600}
+.cmpT td.n{white-space:nowrap;font-variant-numeric:tabular-nums}
+.cmpT .q{color:var(--swp);font-weight:600}.cmpT .g{color:var(--done);font-weight:600}
+.yes{color:var(--done);font-weight:600}.no{color:var(--mut)}
+.grow{margin-top:26px}
+.grow h2{font-size:24px;margin-bottom:6px}
+.gbars{display:grid;gap:8px;margin-top:12px}
+.gb{display:grid;grid-template-columns:7.5em minmax(0,1fr) 7em;gap:10px;align-items:center;font-size:14px}
+.gb .t{height:18px;border-radius:5px;background:var(--acc);transition:width .2s}
+.gb .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sec{padding:8px 0 48px}
+@media(max-width:600px){
+  .brand{flex-basis:100%}
+  .seg{flex:1}.seg button{flex:1;padding:0 6px}
+  .bars{gap:2px}.bar span{font-size:10px}
+  table.cmpT{font-size:13px}
+  .stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}
+  .stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em}
+  .stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--mut);font-size:12px}
+  .gb{grid-template-columns:6em minmax(0,1fr) 5.5em}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <div class="brand">Ordenação visual</div>
+    <div class="seg" role="tablist" aria-label="Modo">
+      <button role="tab" data-m="passo" aria-selected="true">Passo a passo</button>
+      <button role="tab" data-m="corrida" aria-selected="false">Corrida</button>
+      <button role="tab" data-m="comparar" aria-selected="false">Comparar</button>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+<!-- PASSO A PASSO -->
+<section id="m-passo" class="sec">
+  <nav class="scroll" id="algos" aria-label="Algoritmos"></nav>
+  <div class="head"><h1 id="aName"></h1><span class="tag" id="aTag"></span></div>
+
+  <div class="stage">
+    <div class="bars" id="bars" aria-label="Vetor"></div>
+    <div class="legend" id="legend"></div>
+    <div class="aux" id="aux"></div>
+    <div class="narr" id="narr" role="status" aria-live="polite"></div>
+    <div class="stats"><span>Passo <strong id="sStep">0</strong>/<strong id="sTot">0</strong></span><span>Comparações <strong id="sCmp">0</strong></span><span>Trocas/escritas <strong id="sMov">0</strong></span></div>
+    <div class="ctrl">
+      <input type="range" id="scrub" min="0" max="0" value="0" aria-label="Linha do tempo">
+      <div class="row">
+        <button class="btn" id="bReset" aria-label="Voltar ao início"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 5v14M19 5l-9 7 9 7z"/></svg></button>
+        <button class="btn" id="bBack" aria-label="Passo anterior"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg></button>
+        <button class="btn pri" id="bPlay" style="flex:1"><span id="playTxt">▶ Reproduzir</span></button>
+        <button class="btn" id="bFwd" aria-label="Próximo passo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 5l7 7-7 7"/></svg></button>
+      </div>
+      <label class="lbl">Velocidade <input type="range" id="speed" min="1" max="10" value="4"></label>
+    </div>
+  </div>
+
+  <div class="data">
+    <button class="chip" data-p="rand">Aleatório</button>
+    <button class="chip" data-p="quase">Quase ordenado</button>
+    <button class="chip" data-p="inv">Inverso</button>
+    <button class="chip" data-p="ord">Já ordenado</button>
+    <button class="chip" data-p="rep">Com repetidos</button>
+  </div>
+  <div class="data">
+    <input type="text" id="custom" inputmode="numeric" placeholder="Seu vetor: 7, 3, 9, 2" aria-label="Digite seu vetor">
+    <button class="btn" id="bApply">Usar</button>
+  </div>
+  <div class="err" id="err"></div>
+
+  <div class="info" id="info"></div>
+</section>
+
+<!-- CORRIDA -->
+<section id="m-corrida" class="sec hide">
+  <div class="head"><h1>Corrida</h1><span class="tag">o mesmo vetor para todos</span></div>
+  <div class="data">
+    <button class="chip" data-r="rand" aria-pressed="true">Aleatório</button>
+    <button class="chip" data-r="quase">Quase ordenado</button>
+    <button class="chip" data-r="inv">Inverso</button>
+    <button class="chip" data-r="ord">Já ordenado</button>
+    <button class="chip" data-r="rep">Poucos valores</button>
+  </div>
+  <div class="data">
+    <span class="lbl">Tamanho</span>
+    <button class="chip" data-n="16">16</button><button class="chip" data-n="32" aria-pressed="true">32</button><button class="chip" data-n="64">64</button>
+  </div>
+  <div class="row" style="margin-top:12px">
+    <button class="btn pri" id="rPlay" style="flex:1">▶ Largar</button>
+    <button class="btn" id="rReset">Novo vetor</button>
+  </div>
+  <label class="lbl" style="margin-top:10px">Velocidade <input type="range" id="rSpeed" min="1" max="10" value="5"></label>
+  <p class="note">Cada <b>passo</b> = 1 comparação ou 1 movimento de elemento. Ganha quem precisa de menos passos — é exatamente o que a notação O mede, sem depender do computador.</p>
+  <div class="racegrid" id="race"></div>
+  <div class="rank" id="rank"></div>
+</section>
+
+<!-- COMPARAR -->
+<section id="m-comparar" class="sec hide">
+  <div class="head"><h1>Comparar</h1><span class="tag">o resumo que cai na prova</span></div>
+  <table class="cmpT stack" id="cmpT"></table>
+  <p class="note"><span class="q">vermelho</span> = quadrático (O(n²)); <span class="g">verde</span> = melhor que n log n. Estável = mantém a ordem de elementos iguais (Revisão 2B, questão 9).</p>
+  <div class="grow">
+    <h2>Por que n² perde feio?</h2>
+    <p class="note" style="margin-top:0">Arraste e veja quantas operações cada ordem de crescimento faz para n elementos. As barras usam escala logarítmica (senão n² nem caberia na tela).</p>
+    <label class="lbl" style="margin-top:12px">n = <strong id="gN" style="color:var(--ink);min-width:4.5em">1.000</strong><input type="range" id="gS" min="1" max="6" step="0.01" value="3"></label>
+    <div class="gbars" id="gbars"></div>
+  </div>
+</section>
+</main>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const fmt = n => Math.round(n).toLocaleString("pt-BR");
+
+/* ---------- informações de cada algoritmo ---------- */
+const INFO = {
+bubble:{nome:"Bubble Sort",tag:"método de troca",
+ met:"Bolhas de refrigerante: as maiores sobem primeiro. A cada passagem, o maior valor que sobrou “borbulha” até o fim do vetor.",
+ como:["Compara cada par de vizinhos.","Se estão fora de ordem, troca.","Repete as passagens; se uma passagem inteira não troca nada, para (versão otimizada)."],
+ cx:["O(n)*","O(n²)","O(n²)","O(1)",true,true],
+ prova:["Pior caso e caso médio O(n²) — “pior complexidade no caso médio” entre Merge/Heap/Quick (U3S2 q14, U4S1 q4).","O melhor caso O(n) só existe na versão que para quando não há trocas (Revisão 2B q41, U4S1 q10).","[7,3,9,2] → após a 1ª passagem: [3,7,2,9] (U4S1 q22)."]},
+selection:{nome:"Selection Sort",tag:"método de seleção",
+ met:"Escolher o time na educação física: a cada rodada você olha todo mundo que sobrou e chama o menor para a próxima vaga.",
+ como:["Procura o menor elemento da parte não ordenada.","Troca com a primeira posição dessa parte.","A parte ordenada cresce uma casa por vez."],
+ cx:["O(n²)","O(n²)","O(n²)","O(1)",false,true],
+ prova:["O(n²) em TODOS os casos: continua procurando o menor mesmo com o vetor já ordenado (Revisão 2B q14, U4S1 q24).","Faz poucas trocas (no máximo n−1).","[8,5,3,6,2] → após a 1ª etapa: [2,5,3,6,8] (U4S1 q23). Não é estável."]},
+insertion:{nome:"Insertion Sort",tag:"método de inserção",
+ met:"Organizar cartas na mão: você pega a próxima carta e a encaixa no lugar certo entre as que já estão organizadas.",
+ como:["A parte da esquerda já está ordenada.","Pega o próximo elemento (a “carta”).","Desloca os maiores para a direita e encaixa a carta no buraco."],
+ cx:["O(n)","O(n²)","O(n²)","O(1)",true,true],
+ prova:["Melhor caso O(n) com vetor ordenado ou quase ordenado — o mais indicado nessa situação (U4S1 q6, q26, q35).","É estável: iguais nunca se ultrapassam (Revisão 2B q9, U4S1 q39).","[6,3,8,4] → após inserir o 3: [3,6,8,4] (U4S1 q28)."]},
+shell:{nome:"Shell Sort",tag:"inserção por incrementos decrescentes",
+ met:"Arrumar uma estante grande: primeiro você move livros de longe (pulando de 4 em 4), depois de 2 em 2, e por fim faz o ajuste fino ao lado.",
+ como:["Escolhe um intervalo (gap), por exemplo n/2.","Faz Insertion Sort entre elementos separados pelo gap.","Diminui o gap até 1; no fim é um Insertion Sort num vetor quase ordenado."],
+ cx:["O(n log n)","≈ O(n^1,3)","O(n²)","O(1)",false,true],
+ prova:["Extensão do Insertion Sort que compara e move elementos distantes (U4S1 q29).","Reduzir o gap aproxima os elementos da posição correta antes da etapa final (Revisão 2B q15, U4S1 q32).","A complexidade depende da sequência de gaps; com gaps n/2, n/4… o pior caso é O(n²)."]},
+quick:{nome:"Quick Sort",tag:"divisão e conquista · troca",
+ met:"Separar uma turma pela altura de um colega (o pivô): os mais baixos vão para a esquerda, os mais altos para a direita — e cada grupo repete a brincadeira.",
+ como:["Escolhe um pivô (aqui: o último elemento).","Particiona: menores que o pivô à esquerda, maiores à direita; o pivô cai na posição final.","Repete recursivamente em cada lado."],
+ cx:["O(n log n)","O(n log n)","O(n²)","O(log n)",false,true],
+ prova:["Pior caso O(n²) quando as partições ficam sempre desbalanceadas — teste “Já ordenado” com pivô no último (Revisão 2B q7, U4S1 q31).","Médio O(n log n) com partições equilibradas (U4S1 q33).","Usa pivô e particionamento; o Merge divide e intercala (Revisão 2B q10, U4S1 q37)."]},
+merge:{nome:"Merge Sort",tag:"divisão e conquista · intercalação",
+ met:"Dois montes de provas já em ordem alfabética: você olha o topo de cada monte e sempre tira o menor — assim junta tudo em ordem.",
+ como:["Divide o vetor ao meio, recursivamente, até sobrar 1 elemento.","Um elemento sozinho já está ordenado (caso-base).","Intercala as metades ordenadas, sempre pegando o menor da frente."],
+ cx:["O(n log n)","O(n log n)","O(n log n)","O(n)",true,false],
+ prova:["O(n log n) nos casos melhor, médio e pior; recorrência T(n) = 2T(n/2) + n (Revisão 2B q8, q25, U4S1 q38).","Etapas: dividir → resolver recursivamente → combinar/intercalar (Revisão 2B q31).","[8,3,6,2] → intercala [3,8] e [2,6] (U4S1 q36). O “método” é intercalação (U4S1 q14)."]},
+heap:{nome:"Heap Sort",tag:"seleção em árvore",
+ met:"Um torneio eliminatório: o campeão (maior) fica no topo da chave. Você tira o campeão, refaz a chave e o próximo maior sobe.",
+ como:["Monta um max-heap: árvore binária guardada no vetor, com pai ≥ filhos.","Troca a raiz (o maior) com o último elemento — ele já está no lugar final.","Reorganiza (“desce” a nova raiz) e repete com o heap menor."],
+ cx:["O(n log n)","O(n log n)","O(n log n)","O(1)",false,true],
+ prova:["O heap pode ser interpretado como uma árvore binária (U4S1 q5).","Pior caso O(n log n): melhor que o Quick (n²) e igual ao Merge.","É uma ordenação por seleção “em árvore” (U4S1 q15). Não é estável."]},
+counting:{nome:"Counting Sort",tag:"distribuição · sem comparações",
+ met:"Contar votos: em vez de comparar cédulas, você faz um risquinho para cada valor e no fim lê os placares em ordem.",
+ como:["Conta quantas vezes cada valor aparece.","Percorre os valores possíveis do menor ao maior.","Escreve cada valor de volta tantas vezes quanto foi contado."],
+ cx:["O(n + k)","O(n + k)","O(n + k)","O(k)",true,false],
+ prova:["Ordenação por contagem é mais eficiente que as por comparação de chave — “Certo” (U3S2 q16).","k = tamanho do intervalo de valores; só vale a pena quando k não é enorme.","Não faz nenhuma comparação entre elementos (veja o contador zerado)."]},
+radix:{nome:"Radix Sort",tag:"distribuição por dígitos",
+ met:"Separar cartas no correio: primeiro pelo último dígito do CEP em 10 caixinhas, recolhe na ordem; depois pelo dígito seguinte… no fim está tudo ordenado.",
+ como:["Distribui os números em 10 baldes pelo dígito das unidades.","Recolhe os baldes em ordem (0 a 9), mantendo a ordem dentro de cada balde.","Repete com as dezenas, centenas… até o maior número de dígitos."],
+ cx:["O(d·(n+b))","O(d·(n+b))","O(d·(n+b))","O(n + b)",true,false],
+ prova:["Radixsort é a EXCEÇÃO entre os O(n log n) — é linear em n para chaves de tamanho fixo (U3S1 q13).","d = número de dígitos, b = base (10 baldes).","Funciona porque cada passada é estável."]}
+};
+const ORDER = ["bubble","selection","insertion","shell","quick","merge","heap","counting","radix"];
+
+/* ---------- gravador de passos ---------- */
+function Rec(arr){ this.a = arr.slice(); this.f = []; this.cmp = 0; this.mov = 0; this.done = new Set(); }
+Rec.prototype.snap = function(msg, o){ o = o||{}; this.f.push(Object.assign({a:this.a.slice(), done:[...this.done], cmp:this.cmp, mov:this.mov, msg}, o)); };
+Rec.prototype.swap = function(i,j){ const t=this.a[i]; this.a[i]=this.a[j]; this.a[j]=t; this.mov++; };
+Rec.prototype.all = function(){ for(let i=0;i<this.a.length;i++) this.done.add(i); };
+const pos = i => "posição "+(i+1);
+
+const ALG = {
+bubble(R){
+  const a=R.a, n=a.length;
+  R.snap("Vetor inicial. A cada passagem, o maior que sobrou vai “borbulhar” até o fim.");
+  for(let i=0;i<n-1;i++){
+    let tr=false;
+    for(let j=0;j<n-1-i;j++){
+      R.cmp++; R.snap("Compara os vizinhos <b>"+a[j]+"</b> e <b>"+a[j+1]+"</b>.",{c:[j,j+1],r:[0,n-1-i]});
+      if(a[j]>a[j+1]){ R.swap(j,j+1); tr=true; R.snap("<b>"+a[j+1]+" &gt; "+a[j]+"</b> → troca. O maior segue para a direita.",{s:[j,j+1],r:[0,n-1-i]}); }
+    }
+    R.done.add(n-1-i);
+    if(!tr){ R.all(); R.snap("Passagem "+(i+1)+" sem nenhuma troca → o vetor já está ordenado e o algoritmo para cedo (é isso que dá o melhor caso O(n))."); return; }
+    R.snap("Fim da passagem "+(i+1)+": o <b>"+a[n-1-i]+"</b> chegou à sua posição final.");
+  }
+  R.all(); R.snap("Pronto! Vetor ordenado.");
+},
+selection(R){
+  const a=R.a, n=a.length;
+  R.snap("Vetor inicial. A cada etapa, procura o menor da parte não ordenada.");
+  for(let i=0;i<n-1;i++){
+    let m=i;
+    R.snap("Etapa "+(i+1)+": procura o menor a partir da "+pos(i)+". Por enquanto o menor é <b>"+a[m]+"</b>.",{p:m,r:[i,n-1]});
+    for(let j=i+1;j<n;j++){
+      R.cmp++; R.snap("Compara <b>"+a[j]+"</b> com o menor atual <b>"+a[m]+"</b>.",{c:[j],p:m,r:[i,n-1]});
+      if(a[j]<a[m]){ m=j; R.snap("<b>"+a[m]+"</b> é o novo menor.",{p:m,r:[i,n-1]}); }
+    }
+    if(m!==i){ R.swap(i,m); R.done.add(i); R.snap("Troca o menor (<b>"+a[i]+"</b>) para a "+pos(i)+". Ele está no lugar final.",{s:[i,m]}); }
+    else { R.done.add(i); R.snap("O <b>"+a[i]+"</b> já estava no lugar certo — sem troca, mas as comparações aconteceram mesmo assim."); }
+  }
+  R.all(); R.snap("Pronto! Repare: mesmo se o vetor já estivesse ordenado, todas essas comparações aconteceriam (O(n²) sempre).");
+},
+insertion(R){
+  const a=R.a, n=a.length;
+  R.snap("Vetor inicial. O primeiro elemento sozinho já é uma “mão de cartas” ordenada.",{pre:1});
+  for(let i=1;i<n;i++){
+    R.snap("Pega a próxima carta: <b>"+a[i]+"</b>.",{p:i,pre:i});
+    let j=i;
+    while(j>0){
+      R.cmp++; R.snap("Compara <b>"+a[j]+"</b> com <b>"+a[j-1]+"</b>.",{c:[j-1,j],pre:i+1});
+      if(a[j-1]>a[j]){ R.swap(j-1,j); R.snap("<b>"+a[j]+" &gt; "+a[j-1]+"</b> → desloca o "+a[j]+" uma casa para a direita.",{s:[j-1,j],pre:i+1}); j--; }
+      else { R.snap("<b>"+a[j-1]+" ≤ "+a[j]+"</b> → achou o lugar. Encaixa e para.",{p:j,pre:i+1}); break; }
+    }
+    if(j===0) R.snap("Chegou ao início: <b>"+a[0]+"</b> é o menor até agora.",{p:0,pre:i+1});
+  }
+  R.all(); R.snap("Pronto! Se o vetor já viesse ordenado, cada carta faria só 1 comparação (melhor caso O(n)).");
+},
+shell(R){
+  const a=R.a, n=a.length;
+  R.snap("Vetor inicial. Vamos comparar elementos distantes, diminuindo o intervalo.");
+  for(let g=Math.floor(n/2); g>0; g=Math.floor(g/2)){
+    R.snap("Intervalo (gap) = <b>"+g+"</b>: compara elementos a "+g+" posições de distância."+(g===1?" Agora é um Insertion Sort comum, com o vetor quase ordenado.":""),{g});
+    for(let i=g;i<n;i++){
+      let j=i;
+      while(j>=g){
+        R.cmp++; R.snap("Gap "+g+": compara <b>"+a[j-g]+"</b> com <b>"+a[j]+"</b>.",{c:[j-g,j],g});
+        if(a[j-g]>a[j]){ R.swap(j-g,j); R.snap("Troca à distância: o <b>"+a[j]+"</b> pula "+g+" casas para a direita.",{s:[j-g,j],g}); j-=g; }
+        else break;
+      }
+    }
+  }
+  R.all(); R.snap("Pronto! Os saltos longos pouparam muitos deslocamentos de uma casa só.");
+},
+quick(R){
+  const a=R.a;
+  R.snap("Vetor inicial. Vamos escolher sempre o último elemento como pivô.");
+  const qs=(lo,hi)=>{
+    if(lo>hi) return;
+    if(lo===hi){ R.done.add(lo); R.snap("Pedaço de 1 elemento (<b>"+a[lo]+"</b>): já está no lugar.",{r:[lo,hi]}); return; }
+    const pv=a[hi];
+    R.snap("Particiona da "+pos(lo)+" à "+pos(hi)+". Pivô = <b>"+pv+"</b>. Menores vão para a esquerda.",{p:hi,r:[lo,hi]});
+    let i=lo;
+    for(let j=lo;j<hi;j++){
+      R.cmp++; R.snap("Compara <b>"+a[j]+"</b> com o pivô <b>"+pv+"</b>.",{c:[j],p:hi,r:[lo,hi]});
+      if(a[j]<pv){ if(i!==j){ R.swap(i,j); R.snap("<b>"+a[i]+" &lt; "+pv+"</b> → vai para o lado dos menores.",{s:[i,j],p:hi,r:[lo,hi]}); } i++; }
+    }
+    if(i!==hi) R.swap(i,hi);
+    R.done.add(i); R.snap("O pivô <b>"+pv+"</b> vai para a "+pos(i)+": à esquerda só menores, à direita só maiores. Posição final!",{s:i!==hi?[i,hi]:[i],r:[lo,hi]});
+    if(i-lo<=1 && hi-i>2 || hi-i<=1 && i-lo>2) R.snap("Partição desbalanceada ("+(i-lo)+" de um lado, "+(hi-i)+" do outro). Se isso se repetir sempre, cai no pior caso O(n²).",{r:[lo,hi]});
+    qs(lo,i-1); qs(i+1,hi);
+  };
+  qs(0,a.length-1);
+  R.all(); R.snap("Pronto! Com partições equilibradas são ~log n níveis de n operações: O(n log n).");
+},
+merge(R){
+  const a=R.a, n=a.length;
+  R.snap("Vetor inicial. Primeiro dividimos até sobrar 1 elemento em cada pedaço.");
+  const ms=(lo,hi)=>{
+    if(lo>=hi) return;
+    const m=Math.floor((lo+hi)/2);
+    R.snap("Divide: ["+a.slice(lo,hi+1).join(", ")+"] → ["+a.slice(lo,m+1).join(", ")+"] e ["+a.slice(m+1,hi+1).join(", ")+"].",{r:[lo,hi]});
+    ms(lo,m); ms(m+1,hi);
+    const L=a.slice(lo,m+1), Rr=a.slice(m+1,hi+1);
+    let li=0, ri=0, k=lo;
+    R.snap("Intercala as metades ordenadas ["+L.join(", ")+"] e ["+Rr.join(", ")+"].",{r:[lo,hi],aux:{t:"merge",L,R:Rr,li,ri}});
+    while(li<L.length && ri<Rr.length){
+      R.cmp++; R.snap("Compara as frentes: <b>"+L[li]+"</b> e <b>"+Rr[ri]+"</b>. O menor desce.",{r:[lo,hi],aux:{t:"merge",L,R:Rr,li,ri,cmp:true}});
+      if(L[li]<=Rr[ri]) a[k]=L[li++]; else a[k]=Rr[ri++];
+      R.mov++; R.snap("Escreve <b>"+a[k]+"</b> na "+pos(k)+".",{s:[k],r:[lo,hi],aux:{t:"merge",L,R:Rr,li,ri}}); k++;
+    }
+    while(li<L.length){ a[k]=L[li++]; R.mov++; R.snap("Sobrou da esquerda: copia <b>"+a[k]+"</b>.",{s:[k],r:[lo,hi],aux:{t:"merge",L,R:Rr,li,ri}}); k++; }
+    while(ri<Rr.length){ a[k]=Rr[ri++]; R.mov++; R.snap("Sobrou da direita: copia <b>"+a[k]+"</b>.",{s:[k],r:[lo,hi],aux:{t:"merge",L,R:Rr,li,ri}}); k++; }
+  };
+  ms(0,n-1);
+  R.all(); R.snap("Pronto! log n níveis de divisão × n operações de intercalação = O(n log n), em qualquer caso.");
+},
+heap(R){
+  const a=R.a, n=a.length;
+  let size=n;
+  const H=()=>({t:"heap",size});
+  const sift=(i)=>{
+    while(true){
+      const l=2*i+1, r=l+1; let big=i;
+      if(l<size){ R.cmp++; R.snap("Compara o pai <b>"+a[big]+"</b> com o filho esquerdo <b>"+a[l]+"</b>.",{c:[big,l],aux:H()}); if(a[l]>a[big]) big=l; }
+      if(r<size){ R.cmp++; R.snap("Compara <b>"+a[big]+"</b> com o filho direito <b>"+a[r]+"</b>.",{c:[big,r],aux:H()}); if(a[r]>a[big]) big=r; }
+      if(big===i) break;
+      R.swap(i,big); R.snap("Filho maior sobe: troca <b>"+a[i]+"</b> com <b>"+a[big]+"</b>.",{s:[i,big],aux:H()}); i=big;
+    }
+  };
+  R.snap("Vetor inicial, visto como árvore binária: os filhos da posição i ficam em 2i+1 e 2i+2.",{aux:H()});
+  for(let i=Math.floor(n/2)-1;i>=0;i--){ R.snap("Montando o max-heap: ajusta o nó <b>"+a[i]+"</b>.",{p:i,aux:H()}); sift(i); }
+  R.snap("Max-heap pronto: todo pai ≥ seus filhos, então o maior (<b>"+a[0]+"</b>) está na raiz.",{p:0,aux:H()});
+  for(let end=n-1; end>0; end--){
+    R.swap(0,end); size=end; R.done.add(end);
+    R.snap("Tira o maior: troca a raiz com o último do heap. <b>"+a[end]+"</b> está no lugar final.",{s:[0,end],aux:H()});
+    sift(0);
+  }
+  R.all(); size=0; R.snap("Pronto! n retiradas × log n para reajustar = O(n log n), sem memória extra.",{aux:H()});
+},
+counting(R){
+  const a=R.a, n=a.length;
+  const cnt={}; const mn=Math.min(...a), mx=Math.max(...a);
+  const C=(key)=>({t:"count",cnt:Object.assign({},cnt),key});
+  R.snap("Vetor inicial. Nenhuma comparação vai acontecer: só contagem.",{aux:C()});
+  for(let i=0;i<n;i++){ cnt[a[i]]=(cnt[a[i]]||0)+1; R.mov++; R.snap("Lê <b>"+a[i]+"</b> → contador do "+a[i]+" vira <b>"+cnt[a[i]]+"</b>.",{p:i,aux:C(a[i])}); }
+  let k=0;
+  R.snap("Contagem pronta. Agora percorre os valores de "+mn+" a "+mx+" e escreve cada um quantas vezes foi contado.",{aux:C()});
+  for(let v=mn; v<=mx; v++){
+    while(cnt[v]>0){ a[k]=v; cnt[v]--; R.mov++; R.done.add(k); R.snap("Escreve <b>"+v+"</b> na "+pos(k)+".",{s:[k],aux:C(v)}); k++; }
+  }
+  R.all(); R.snap("Pronto! Zero comparações: custo O(n + k), onde k é o intervalo de valores ("+(mx-mn+1)+" aqui).",{aux:C()});
+},
+radix(R){
+  const a=R.a, n=a.length, mx=Math.max(...a);
+  R.snap("Vetor inicial. Vamos distribuir por dígito, das unidades para as dezenas.");
+  for(let exp=1; Math.floor(mx/exp)>0; exp*=10){
+    const nome = exp===1?"unidades":exp===10?"dezenas":"centenas";
+    const B=Array.from({length:10},()=>[]);
+    for(let i=0;i<n;i++){
+      const d=Math.floor(a[i]/exp)%10; B[d].push(a[i]); R.mov++;
+      R.snap("<b>"+a[i]+"</b>: dígito das "+nome+" = <b>"+d+"</b> → balde "+d+".",{p:i,aux:{t:"buckets",B:B.map(b=>b.slice()),d,nome}});
+    }
+    let k=0; const left=B.map(b=>b.slice());
+    for(let b=0;b<10;b++) while(left[b].length){ a[k]=left[b].shift(); R.mov++; R.snap("Recolhe os baldes em ordem (0→9): <b>"+a[k]+"</b> vai para a "+pos(k)+".",{s:[k],aux:{t:"buckets",B:left.map(x=>x.slice()),d:b,nome}}); k++; }
+    R.snap("Fim da passada das "+nome+": o vetor está ordenado por esse dígito.");
+  }
+  R.all(); R.snap("Pronto! d passadas × n elementos = linear em n, sem comparar números entre si.");
+}
+};
+
+function run(id, arr){ const R=new Rec(arr); ALG[id](R); return R.f; }
+
+/* ---------- vetores ---------- */
+const rnd = (a,b)=>a+Math.floor(Math.random()*(b-a+1));
+function makeArr(kind, n){
+  let v;
+  if(kind==="rep"){ const pool=[]; const k=Math.max(3,Math.round(n/4)); for(let i=0;i<k;i++) pool.push(rnd(5,95)); v=Array.from({length:n},()=>pool[rnd(0,k-1)]); }
+  else { const s=new Set(); while(s.size<n) s.add(rnd(5,99)); v=[...s]; }
+  if(kind==="ord"||kind==="quase"||kind==="inv") v.sort((x,y)=>x-y);
+  if(kind==="inv") v.reverse();
+  if(kind==="quase"){ for(let t=0;t<Math.max(1,Math.round(n/8));t++){ const i=rnd(0,n-2); [v[i],v[i+1]]=[v[i+1],v[i]]; } }
+  return v;
+}
+
+/* ---------- passo a passo ---------- */
+let cur="bubble", base=makeArr("rand",10), F=[], k=0, timer=null;
+const SPD=[1100,800,560,380,250,160,100,60,30,12];
+
+function legendFor(id){
+  const it=[["--bar","não ordenado"],["--cmp","comparando"],["--swp","trocando / escrevendo"],["--done","posição final"]];
+  if(id==="quick") it.splice(3,0,["--piv","pivô"]);
+  if(id==="selection") it.splice(3,0,["--piv","menor atual"]);
+  if(id==="insertion") it.splice(3,0,["--piv","carta da vez"],["--pre","parte já ordenada"]);
+  if(id==="heap") it.splice(3,0,["--piv","nó sendo ajustado"]);
+  if(id==="counting"||id==="radix") it.splice(1,1,["--piv","lendo"]);
+  return it.map(x=>'<span><i style="background:var('+x[0]+')"></i>'+x[1]+'</span>').join("");
+}
+
+function renderAlgos(){
+  $("algos").innerHTML = ORDER.map(id=>'<button class="chip" data-a="'+id+'" aria-pressed="'+(id===cur)+'">'+INFO[id].nome.replace(" Sort","")+'</button>').join("");
+}
+
+function renderInfo(){
+  const I=INFO[cur], c=I.cx;
+  $("aName").textContent=I.nome; $("aTag").textContent=I.tag;
+  $("legend").innerHTML=legendFor(cur);
+  $("info").innerHTML =
+   '<div class="card metaphor"><h3>Imagine assim</h3><p>'+I.met+'</p></div>'+
+   '<div class="card"><h3>Como funciona</h3><ol>'+I.como.map(x=>'<li>'+x+'</li>').join("")+'</ol></div>'+
+   '<div class="card"><h3>Complexidade</h3><table class="meta"><tr><td>Melhor caso</td><td>'+c[0]+'</td></tr><tr><td>Caso médio</td><td>'+c[1]+'</td></tr><tr><td>Pior caso</td><td>'+c[2]+'</td></tr><tr><td>Memória extra</td><td>'+c[3]+'</td></tr><tr><td>Estável</td><td>'+(c[4]?"sim":"não")+'</td></tr><tr><td>No próprio vetor (in-place)</td><td>'+(c[5]?"sim":"não")+'</td></tr></table>'+(cur==="bubble"?'<p class="note">* só na versão que para quando uma passagem não troca nada.</p>':'')+'</div>'+
+   '<div class="card exam"><h3>Cai na prova</h3><ul>'+I.prova.map(x=>'<li>'+x+'</li>').join("")+'</ul></div>';
+}
+
+function build(){
+  stop(); F=run(cur,base); k=0;
+  $("scrub").max=F.length-1; $("sTot").textContent=F.length-1;
+  draw();
+}
+
+function treeSVG(a, size, f){
+  const n=a.length, lv=Math.floor(Math.log2(n))+1, W=360, H=lv*52+10;
+  const P=i=>{ const l=Math.floor(Math.log2(i+1)), p=i-(2**l-1); return [ (p+0.5)/(2**l)*W, 22+l*52 ]; };
+  const cls=i=>{ if(f.s&&f.s.includes(i)) return "var(--swp)"; if(f.c&&f.c.includes(i)) return "var(--cmp)"; if(f.p===i) return "var(--piv)"; if(i>=size) return "var(--done)"; return "var(--bar)"; };
+  let h='<svg class="tree" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Heap como árvore binária">';
+  for(let i=1;i<n;i++){ const [x1,y1]=P(Math.floor((i-1)/2)), [x2,y2]=P(i); h+='<line x1="'+x1+'" y1="'+y1+'" x2="'+x2+'" y2="'+y2+'" stroke="var(--line)" stroke-width="2" '+(i>=size?'stroke-dasharray="3 4"':'')+'/>'; }
+  for(let i=0;i<n;i++){ const [x,y]=P(i); h+='<circle cx="'+x+'" cy="'+y+'" r="16" fill="'+cls(i)+'" opacity="'+(i>=size?.55:1)+'"/><text x="'+x+'" y="'+(y+4.5)+'" text-anchor="middle" font-size="13" font-weight="700" fill="var(--ink)">'+a[i]+'</text>'; }
+  return h+'</svg>';
+}
+
+function drawAux(f){
+  const x=f.aux; if(!x){ $("aux").innerHTML=""; return; }
+  if(x.t==="merge"){
+    const row=(arr,idx,lab)=>'<div class="auxt">'+lab+'</div><div class="cells">'+arr.map((v,i)=>'<div class="cell'+(i<idx?' used':'')+(i===idx&&x.cmp?' cur':'')+'">'+v+'</div>').join("")+'</div>';
+    $("aux").innerHTML=row(x.L,x.li,"Metade esquerda")+row(x.R,x.ri,"Metade direita");
+  } else if(x.t==="heap"){
+    $("aux").innerHTML='<div class="auxt">O mesmo vetor visto como árvore (heap) — verdes já saíram do heap</div>'+treeSVG(f.a,x.size,f);
+  } else if(x.t==="count"){
+    const keys=Object.keys(x.cnt).map(Number).sort((p,q)=>p-q);
+    $("aux").innerHTML='<div class="auxt">Contadores (valor: quantidade) — valores que não aparecem ficam com 0</div><div class="cells">'+(keys.length?keys.map(v=>'<div class="cell'+(v===x.key?' cur':'')+(x.cnt[v]===0?' used':'')+'"><small>'+v+':</small>'+x.cnt[v]+'</div>').join(""):'<span class="note" style="margin:0">vazio</span>')+'</div>';
+  } else if(x.t==="buckets"){
+    $("aux").innerHTML='<div class="auxt">Baldes pelo dígito das '+x.nome+'</div><div class="buckets">'+x.B.map((b,i)=>'<div class="bk'+(i===x.d?' cur':'')+'"><b>'+i+'</b>'+b.map(v=>'<em>'+v+'</em>').join("")+'</div>').join("")+'</div>';
+  }
+}
+
+function draw(){
+  const f=F[k], mx=Math.max(...f.a), done=new Set(f.done);
+  $("bars").innerHTML=f.a.map((v,i)=>{
+    let c="bar";
+    if(f.r && (i<f.r[0]||i>f.r[1]) && !done.has(i)) c+=" out";
+    if(f.pre && i<f.pre) c+=" pre";
+    if(done.has(i)) c+=" done";
+    if(f.p===i) c+=" piv";
+    if(f.c && f.c.includes(i)) c+=" cmp";
+    if(f.s && f.s.includes(i)) c+=" swp";
+    if(f.g && f.c && f.c.includes(i)) c+=" gap";
+    return '<div class="'+c+'" style="height:'+(v/mx*100)+'%"><span>'+v+'</span></div>';
+  }).join("");
+  drawAux(f);
+  $("narr").innerHTML=f.msg;
+  $("sStep").textContent=k; $("sCmp").textContent=f.cmp; $("sMov").textContent=f.mov;
+  $("scrub").value=k;
+}
+
+function stop(){ clearTimeout(timer); timer=null; $("playTxt").textContent= k>=F.length-1 && F.length ? "↺ De novo" : "▶ Reproduzir"; }
+function tick(){ if(k<F.length-1){ k++; draw(); timer=setTimeout(tick,SPD[$("speed").value-1]); } else stop(); }
+$("bPlay").onclick=()=>{ if(timer){ stop(); return; } if(k>=F.length-1){ k=0; draw(); } $("playTxt").textContent="❚❚ Pausar"; timer=setTimeout(tick,120); };
+$("bFwd").onclick=()=>{ stop(); if(k<F.length-1){ k++; draw(); } stop(); };
+$("bBack").onclick=()=>{ stop(); if(k>0){ k--; draw(); } };
+$("bReset").onclick=()=>{ stop(); k=0; draw(); };
+$("scrub").oninput=e=>{ stop(); k=+e.target.value; draw(); };
+$("algos").onclick=e=>{ const b=e.target.closest(".chip"); if(!b) return; cur=b.dataset.a; renderAlgos(); renderInfo(); build(); };
+document.querySelector("#m-passo").addEventListener("click",e=>{ const b=e.target.closest("[data-p]"); if(!b) return; base=makeArr(b.dataset.p,10); $("err").textContent=""; build(); });
+$("bApply").onclick=()=>{
+  const v=$("custom").value.split(/[\s,;]+/).filter(Boolean).map(Number);
+  if(v.length<2||v.some(x=>!Number.isInteger(x)||x<1||x>999)){ $("err").textContent="Use de 2 a 15 números inteiros entre 1 e 999, separados por vírgula."; return; }
+  if(v.length>15){ $("err").textContent="No passo a passo cabem até 15 números (para a árvore do Heap caber na tela)."; return; }
+  $("err").textContent=""; base=v; build();
+};
+$("custom").addEventListener("keydown",e=>{ if(e.key==="Enter") $("bApply").click(); });
+document.addEventListener("keydown",e=>{
+  if($("m-passo").classList.contains("hide") || e.target.tagName==="INPUT") return;
+  if(e.key==="ArrowRight") $("bFwd").click();
+  if(e.key==="ArrowLeft") $("bBack").click();
+  if(e.key===" "){ e.preventDefault(); $("bPlay").click(); }
+});
+
+/* ---------- corrida ---------- */
+let rKind="rand", rN=32, rArr=[], RF={}, rT=0, rTimer=null, rFin=[];
+const opsOf = f => f.cmp+f.mov;
+function rBuild(newArr){
+  rStop(); if(newArr) rArr=makeArr(rKind,rN);
+  RF={}; for(const id of ORDER) RF[id]=run(id,rArr).map(f=>({a:f.a,c:f.c,s:f.s,p:f.p,done:f.done,cmp:f.cmp,mov:f.mov}));
+  rT=0; rFin=[];
+  $("race").innerHTML=ORDER.map(id=>'<article class="lane" id="ln-'+id+'"><header><h3>'+INFO[id].nome+'</h3><span class="ops" id="op-'+id+'">0 passos</span></header><div class="mini" id="mi-'+id+'"></div><div class="place" id="pl-'+id+'">&nbsp;</div></article>').join("");
+  $("rank").innerHTML=""; rDraw();
+  $("rPlay").textContent="▶ Largar";
+}
+function frameAt(id,T){ const fs=RF[id]; let lo=0, hi=fs.length-1; while(lo<hi){ const m=(lo+hi+1)>>1; if(opsOf(fs[m])<=T) lo=m; else hi=m-1; } return fs[lo]; }
+function rDraw(){
+  const mx=Math.max(...rArr);
+  for(const id of ORDER){
+    const fs=RF[id], f=frameAt(id,rT), last=fs[fs.length-1], fin=opsOf(last)<=rT, d=new Set(f.done);
+    $("mi-"+id).innerHTML=f.a.map((v,i)=>{ let c=""; if(fin||d.has(i)) c="done"; if(!fin){ if(f.p===i) c="piv"; if(f.c&&f.c.includes(i)) c="cmp"; if(f.s&&f.s.includes(i)) c="swp"; } return '<i class="'+c+'" style="height:'+(v/mx*100)+'%"></i>'; }).join("");
+    $("op-"+id).textContent=fmt(fin?opsOf(last):rT)+" passos";
+    if(fin && !rFin.includes(id)){ rFin.push(id); $("ln-"+id).classList.add("fin"); $("pl-"+id).textContent=rFin.length+"º lugar · "+fmt(last.cmp)+" comparações, "+fmt(last.mov)+" movimentos"; }
+  }
+  if(rFin.length===ORDER.length){ rStop(); rRank(); }
+}
+function rRank(){
+  const rows=ORDER.map(id=>{ const l=RF[id][RF[id].length-1]; return {id,cmp:l.cmp,mov:l.mov,t:l.cmp+l.mov}; }).sort((x,y)=>x.t-y.t);
+  const tip = rKind==="ord" ? "Repare: com o vetor já ordenado, o Insertion e o Bubble (otimizado) terminam quase na hora (melhor caso O(n)), enquanto o Quick com pivô no último elemento cai no pior caso O(n²)."
+    : rKind==="inv" ? "Vetor invertido é o pior caso do Insertion e do Bubble, e também desbalanceia o Quick com pivô no último elemento."
+    : rKind==="quase" ? "Quase ordenado: o Insertion Sort brilha — por isso ele é o indicado nessa situação (U4S1 q35)."
+    : "Counting e Radix não comparam elementos, por isso costumam vencer — mas só funcionam bem com inteiros num intervalo limitado.";
+  $("rank").innerHTML='<h2 style="font-size:24px;margin-bottom:8px">Resultado</h2><table class="cmpT stack"><thead><tr><th>#</th><th>Algoritmo</th><th>Comparações</th><th>Movimentos</th><th>Total de passos</th></tr></thead><tbody>'+
+    rows.map((r,i)=>'<tr><td data-l="Posição">'+(i+1)+'º</td><td data-l="Algoritmo"><b>'+INFO[r.id].nome+'</b></td><td class="n" data-l="Comparações">'+fmt(r.cmp)+'</td><td class="n" data-l="Movimentos">'+fmt(r.mov)+'</td><td class="n" data-l="Total"><b>'+fmt(r.t)+'</b></td></tr>').join("")+'</tbody></table><p class="note">'+tip+'</p>';
+}
+function rStop(){ clearInterval(rTimer); rTimer=null; }
+function rStep(){
+  const mxOps=Math.max(...ORDER.map(id=>opsOf(RF[id][RF[id].length-1])));
+  const sp=+$("rSpeed").value; rT += Math.max(1, Math.round(mxOps/(1000/sp**1.15)));
+  rDraw();
+}
+$("rPlay").onclick=()=>{
+  if(rTimer){ rStop(); $("rPlay").textContent="▶ Continuar"; return; }
+  if(rFin.length===ORDER.length) rBuild(false);
+  $("rPlay").textContent="❚❚ Pausar"; rTimer=setInterval(rStep,40);
+};
+$("rReset").onclick=()=>rBuild(true);
+document.querySelector("#m-corrida").addEventListener("click",e=>{
+  const r=e.target.closest("[data-r]"), n=e.target.closest("[data-n]");
+  if(r){ rKind=r.dataset.r; document.querySelectorAll("[data-r]").forEach(b=>b.setAttribute("aria-pressed",b===r)); rBuild(true); }
+  if(n){ rN=+n.dataset.n; document.querySelectorAll("[data-n]").forEach(b=>b.setAttribute("aria-pressed",b===n)); rBuild(true); }
+});
+
+/* ---------- comparar ---------- */
+function renderCmp(){
+  const col=s=>/n²|n\^/.test(s)&&!/1,3/.test(s)?'<span class="q">'+s+'</span>':(/n \+|d·|O\(n\)/.test(s)?'<span class="g">'+s+'</span>':s);
+  $("cmpT").innerHTML='<thead><tr><th>Algoritmo</th><th>Método</th><th>Melhor</th><th>Médio</th><th>Pior</th><th>Memória</th><th>Estável</th></tr></thead><tbody>'+
+   ORDER.map(id=>{ const I=INFO[id], c=I.cx; return '<tr><td data-l="Algoritmo"><b>'+I.nome+'</b></td><td data-l="Método">'+I.tag+'</td><td class="n" data-l="Melhor">'+col(c[0])+'</td><td class="n" data-l="Médio">'+col(c[1])+'</td><td class="n" data-l="Pior">'+col(c[2])+'</td><td class="n" data-l="Memória">'+c[3]+'</td><td data-l="Estável">'+(c[4]?'<span class="yes">sim</span>':'<span class="no">não</span>')+'</td></tr>'; }).join("")+'</tbody>';
+}
+function renderGrow(){
+  const n=Math.round(10**+$("gS").value); $("gN").textContent=fmt(n);
+  const items=[["log n",Math.log2(n)],["n",n],["n log n",n*Math.log2(n)],["n²",n*n]];
+  const top=Math.log10(1e12);
+  $("gbars").innerHTML=items.map(([l,v])=>'<div class="gb"><span>O('+l+')</span><div><div class="t" style="width:'+Math.max(1,Math.log10(Math.max(v,1))/top*100)+'%;'+(l==="n²"?'background:var(--swp)':'')+'"></div></div><span class="v">'+fmt(v)+'</span></div>').join("")+
+   '<p class="note">Com n = '+fmt(n)+', um algoritmo O(n²) faz cerca de <b>'+fmt(n*n/(n*Math.log2(n)||1))+'×</b> mais operações que um O(n log n).</p>';
+}
+$("gS").oninput=renderGrow;
+
+/* ---------- modos ---------- */
+document.querySelector(".seg").onclick=e=>{
+  const b=e.target.closest("[data-m]"); if(!b) return;
+  document.querySelectorAll(".seg button").forEach(x=>x.setAttribute("aria-selected",x===b));
+  for(const m of ["passo","corrida","comparar"]) $("m-"+m).classList.toggle("hide",m!==b.dataset.m);
+  if(b.dataset.m!=="passo") stop();
+  if(b.dataset.m!=="corrida") { rStop(); if(rFin.length<ORDER.length && rT>0) $("rPlay").textContent="▶ Continuar"; }
+  window.scrollTo({top:0});
+};
+
+renderAlgos(); renderInfo(); build();
+rBuild(true); renderCmp(); renderGrow();
+}
+</script>
+</body>
+</html>
