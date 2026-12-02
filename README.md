@@ -1,29 +1,36 @@
-# Sorting Visualizer — Ordenação Visual
+# Sorting Visualizer
 
-Visualizador interativo de algoritmos de ordenação, feito para estudar Análise e Projeto de Algoritmos. É uma página única em HTML, CSS e JavaScript puro, sem dependências nem build.
+🇺🇸 English · [🇧🇷 Português](README.pt-BR.md)
 
-## Algoritmos
+An interactive sorting algorithm visualizer, built to study algorithm analysis and design. It is a single page of plain HTML, CSS and JavaScript, with no dependencies and no build step.
 
-| Algoritmo | Método | Melhor | Médio | Pior | Estável |
+- `index.html` — English version
+- `pt-br.html` — Portuguese version
+
+Each page has a link to switch to the other language.
+
+## Algorithms
+
+| Algorithm | Method | Best | Average | Worst | Stable |
 |---|---|---|---|---|---|
-| Bubble Sort | troca | O(n)* | O(n²) | O(n²) | sim |
-| Selection Sort | seleção | O(n²) | O(n²) | O(n²) | não |
-| Insertion Sort | inserção | O(n) | O(n²) | O(n²) | sim |
-| Shell Sort | inserção por incrementos | O(n log n) | ≈ O(n^1,3) | O(n²) | não |
-| Quick Sort | divisão e conquista | O(n log n) | O(n log n) | O(n²) | não |
-| Merge Sort | divisão e conquista / intercalação | O(n log n) | O(n log n) | O(n log n) | sim |
-| Heap Sort | seleção em árvore | O(n log n) | O(n log n) | O(n log n) | não |
-| Counting Sort | distribuição | O(n + k) | O(n + k) | O(n + k) | sim |
-| Radix Sort | distribuição por dígitos | O(d·(n+b)) | O(d·(n+b)) | O(d·(n+b)) | sim |
+| Bubble Sort | exchange | O(n)* | O(n²) | O(n²) | yes |
+| Selection Sort | selection | O(n²) | O(n²) | O(n²) | no |
+| Insertion Sort | insertion | O(n) | O(n²) | O(n²) | yes |
+| Shell Sort | diminishing increment insertion | O(n log n) | ≈ O(n^1.3) | O(n²) | no |
+| Quick Sort | divide and conquer | O(n log n) | O(n log n) | O(n²) | no |
+| Merge Sort | divide and conquer / merging | O(n log n) | O(n log n) | O(n log n) | yes |
+| Heap Sort | tree selection | O(n log n) | O(n log n) | O(n log n) | no |
+| Counting Sort | distribution | O(n + k) | O(n + k) | O(n + k) | yes |
+| Radix Sort | distribution by digits | O(d·(n+b)) | O(d·(n+b)) | O(d·(n+b)) | yes |
 
-\* Só na versão otimizada, que para quando uma passagem inteira não faz nenhuma troca.
+\* Only in the optimized version, which stops when a whole pass makes no swaps.
 
-## Modos
+## Modes
 
-- **Passo a passo:** barras animadas com cores para comparação, troca, pivô e posição final, e uma narração em português de cada passo. Dá para reproduzir, pausar, avançar ou voltar um passo e arrastar a linha do tempo. Também mostra visualizações extras: as metades do Merge, a árvore do Heap, os contadores do Counting e os baldes do Radix. Aceita vetores prontos (aleatório, quase ordenado, inverso, já ordenado, com repetidos) ou digitados por você.
-- **Corrida:** os 9 algoritmos ordenam o mesmo vetor lado a lado, contando comparações e movimentos.
-- **Comparar:** tabela de complexidades e um controle deslizante que mostra quanto O(log n), O(n), O(n log n) e O(n²) crescem.
+- **Step by step:** animated bars with colors for comparing, swapping, pivot and final position, plus a plain-language narration of every step. Play, pause, step forward or back, or drag the timeline. Extra views show the Merge halves, the Heap tree, the Counting counters and the Radix buckets. Use a preset array (random, nearly sorted, reversed, already sorted, with duplicates) or type your own.
+- **Race:** all 9 algorithms sort the same array side by side, counting comparisons and moves.
+- **Compare:** a complexity table and a slider that shows how fast O(log n), O(n), O(n log n) and O(n²) grow.
 
-## Como usar
+## How to use
 
-Baixe o `index.html` e abra no navegador.
+Download `index.html` (or `pt-br.html`) and open it in your browser.
